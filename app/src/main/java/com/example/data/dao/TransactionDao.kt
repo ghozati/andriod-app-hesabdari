@@ -38,6 +38,12 @@ interface TransactionDao {
     """)
     fun getClearedShopItems(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT COUNT(*) FROM transactions WHERE raw_sms = :rawSms")
+    suspend fun countByRawSms(rawSms: String): Int
+
+    @Query("SELECT * FROM transactions WHERE amount = :amount AND is_incoming = :isIncoming AND abs(date - :date) < 60000 LIMIT 1")
+    suspend fun findSimilar(amount: Double, isIncoming: Boolean, date: Long): TransactionEntity?
+
     @Query("SELECT * FROM transactions WHERE project_id = :projectId AND status = 1 ORDER BY date DESC")
     fun getTransactionsByProject(projectId: Long): Flow<List<TransactionEntity>>
 

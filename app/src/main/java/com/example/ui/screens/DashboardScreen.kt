@@ -19,18 +19,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,11 +76,9 @@ import com.example.ui.theme.WarningYellowBg
 import com.example.ui.theme.WarningYellowBorder
 import com.example.ui.theme.WarningYellowText
 import com.example.ui.util.CurrencyFormatter
+import com.example.ui.util.JalaliCalendar
 import com.example.viewmodel.BankBalanceStat
 import com.example.viewmodel.FinancialLedgerSummary
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -85,6 +90,8 @@ fun DashboardScreen(
     bankStats: List<BankBalanceStat> = emptyList(),
     onOpenInbox: () -> Unit,
     onOpenBanks: () -> Unit = {},
+    onScanSms: () -> Unit = {},
+    onOpenReports: (Int) -> Unit = {},
     onAssignCategory: (TransactionEntity) -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit
 ) {
@@ -110,7 +117,12 @@ fun DashboardScreen(
         // 1. Modern Header
         item {
             Spacer(modifier = Modifier.height(6.dp))
-            ModernDashboardHeader()
+            ModernDashboardHeader(
+                onOpenReports = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOpenReports(0)
+                }
+            )
         }
 
         // 2. Pending SMS Banner (Solid #FFF0E6 with NO border) or Empty State
@@ -128,7 +140,8 @@ fun DashboardScreen(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onOpenInbox()
-                    }
+                    },
+                    onScanSms = onScanSms
                 )
             }
         }
@@ -139,6 +152,16 @@ fun DashboardScreen(
                 summary = summary,
                 bankStats = bankStats,
                 onOpenBanks = onOpenBanks
+            )
+        }
+
+        // 3.5. Quick Reports Access Strip
+        item {
+            QuickReportsStrip(
+                onOpenReportTab = { tabIdx ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOpenReports(tabIdx)
+                }
             )
         }
 
@@ -236,13 +259,15 @@ fun DashboardScreen(
  * Modern Clean Dashboard Header with Avatar Badge
  */
 @Composable
-private fun ModernDashboardHeader() {
+private fun ModernDashboardHeader(
+    onOpenReports: () -> Unit = {}
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "داشبورد حسابداری",
                 fontSize = 22.sp,
@@ -256,21 +281,144 @@ private fun ModernDashboardHeader() {
                 fontWeight = FontWeight.Normal,
                 color = TextMedium
             )
+            Spacer(modifier = Modifier.height(3.dp))
+            val todayJalali = remember { JalaliCalendar.todayFullDateWithWeekday() }
+            Text(
+                text = "امروز: $todayJalali",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = PrimaryGreen,
+                modifier = Modifier.testTag("dashboard_today_jalali_date")
+            )
         }
 
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(PrimaryGreenLight),
-            contentAlignment = Alignment.Center
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Storefront,
-                contentDescription = "مغازه",
-                tint = PrimaryGreen,
-                modifier = Modifier.size(24.dp)
-            )
+            Surface(
+                onClick = onOpenReports,
+                shape = RoundedCornerShape(12.dp),
+                color = PrimaryGreenLight,
+                shadowElevation = 1.dp,
+                modifier = Modifier.testTag("dashboard_open_reports_btn")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Assessment,
+                        contentDescription = "گزارش‌گیری جامع",
+                        tint = PrimaryGreen,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "گزارش‌ها",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryGreen
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(PrimaryGreenLight),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Storefront,
+                    contentDescription = "مغازه",
+                    tint = PrimaryGreen,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickReportsStrip(
+    onOpenReportTab: (Int) -> Unit
+) {
+    FintechCard(elevation = 2.dp) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Assessment,
+                        contentDescription = null,
+                        tint = PrimaryGreen,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "گزارش‌گیری جامع و نمودارها",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDark
+                    )
+                }
+                Text(
+                    text = "مشاهده همه ❯",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryGreen,
+                    modifier = Modifier.clickable { onOpenReportTab(0) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    Triple(0, "واریز و برداشت", Icons.Default.PieChart),
+                    Triple(1, "خدمات کلی و تکی", Icons.Default.Build),
+                    Triple(2, "دسته‌بندی شخصی", Icons.Default.Category),
+                    Triple(3, "تفکیک بانک‌ها", Icons.Default.AccountBalance),
+                    Triple(4, "گزارش ماهانه", Icons.Default.CalendarMonth)
+                ).forEach { (tabIdx, title, icon) ->
+                    Surface(
+                        onClick = { onOpenReportTab(tabIdx) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        modifier = Modifier.testTag("quick_report_chip_$tabIdx")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = PrimaryGreen,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = title,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextDark
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -368,7 +516,8 @@ private fun SolidPendingAlertBanner(
  */
 @Composable
 private fun EmptyPendingSmsBanner(
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onScanSms: () -> Unit = {}
 ) {
     FintechCard(
         elevation = 2.dp,
@@ -381,7 +530,10 @@ private fun EmptyPendingSmsBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -412,12 +564,30 @@ private fun EmptyPendingSmsBanner(
                 }
             }
 
-            Text(
-                text = "مشاهده",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = PrimaryGreen
-            )
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = PrimaryGreenLight,
+                modifier = Modifier.clickable(onClick = onScanSms)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        tint = PrimaryGreen,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "بررسی پیامک‌ها",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryGreen
+                    )
+                }
+            }
         }
     }
 }
@@ -443,7 +613,10 @@ private fun BalanceCardsSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
@@ -459,7 +632,7 @@ private fun BalanceCardsSection(
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "موجودی واقعی بانک‌ها",
                                 fontSize = 14.sp,
@@ -469,10 +642,13 @@ private fun BalanceCardsSection(
                             Text(
                                 text = "مجموع کل موجودی حساب‌های شخصی و مغازه",
                                 fontSize = 11.sp,
-                                color = TextMedium
+                                color = TextMedium,
+                                maxLines = 1
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -483,7 +659,9 @@ private fun BalanceCardsSection(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryGreen,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -689,26 +867,50 @@ private fun BalanceCardsSection(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFFF8FAFC))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "هزینه‌های منتظر تسویه: ${CurrencyFormatter.format(summary.pendingSettlementAmount)}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = TextDark
-                    )
-                    Text(
-                        text = "ارزش خدمات: ${CurrencyFormatter.format(summary.totalServicesValue)}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = PrimaryGreen
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "هزینه‌های منتظر تسویه:",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextDark
+                        )
+                        Text(
+                            text = CurrencyFormatter.format(summary.pendingSettlementAmount),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "ارزش خدمات انجام‌شده:",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = PrimaryGreen
+                        )
+                        Text(
+                            text = CurrencyFormatter.format(summary.totalServicesValue),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryGreen
+                        )
+                    }
                 }
             }
         }
@@ -731,9 +933,8 @@ private fun TransactionItemCard(
     val isPersonal = transaction.type == TransactionEntity.TYPE_PERSONAL
     val hasNoCategory = isPersonal && transaction.categoryId == null
 
-    val dateFormatter = remember { SimpleDateFormat("d MMMM - HH:mm", Locale.getDefault()) }
     val dateStr = remember(transaction.date) {
-        dateFormatter.format(Date(transaction.date))
+        JalaliCalendar.fromTimestamp(transaction.date).formatDayMonthTime()
     }
 
     FintechCard(

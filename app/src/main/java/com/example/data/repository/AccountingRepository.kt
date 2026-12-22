@@ -36,6 +36,12 @@ class AccountingRepository(
     suspend fun insertTransaction(transaction: TransactionEntity): Long =
         transactionDao.insert(transaction)
 
+    suspend fun countByRawSms(rawSms: String): Int =
+        transactionDao.countByRawSms(rawSms)
+
+    suspend fun findSimilarTransaction(amount: Double, isIncoming: Boolean, date: Long): TransactionEntity? =
+        transactionDao.findSimilar(amount, isIncoming, date)
+
     suspend fun updateTransaction(transaction: TransactionEntity) =
         transactionDao.update(transaction)
 

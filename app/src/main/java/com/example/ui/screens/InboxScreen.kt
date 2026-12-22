@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -77,9 +78,7 @@ import com.example.ui.theme.PrimaryOrangeLight
 import com.example.ui.theme.TextDark
 import com.example.ui.theme.TextMedium
 import com.example.ui.util.CurrencyFormatter
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.example.ui.util.JalaliCalendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +90,8 @@ fun InboxScreen(
     onBack: () -> Unit,
     onConfirm: (id: Long, type: String, categoryId: Long?, projectId: Long?, bankId: Long?, notes: String) -> Unit,
     onDelete: (id: Long) -> Unit,
-    onDismissAll: () -> Unit = {}
+    onDismissAll: () -> Unit = {},
+    onScanSms: () -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     var showDismissAllDialog by remember { mutableStateOf(false) }
@@ -142,23 +142,49 @@ fun InboxScreen(
                     }
                 }
 
-                if (pendingTransactions.isNotEmpty()) {
-                    androidx.compose.material3.TextButton(
-                        onClick = { showDismissAllDialog = true },
-                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFEF4444)),
-                        modifier = Modifier.testTag("dismiss_all_pending_btn")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = onScanSms,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = PrimaryGreenLight,
+                            contentColor = PrimaryGreen
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("scan_sms_top_btn")
                     ) {
                         Icon(
-                            Icons.Default.DeleteOutline,
+                            Icons.Default.Refresh,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "رد کردن همه",
-                            fontSize = 12.sp,
+                            text = "بررسی پیامک‌ها",
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+
+                    if (pendingTransactions.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        androidx.compose.material3.TextButton(
+                            onClick = { showDismissAllDialog = true },
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFEF4444)),
+                            modifier = Modifier.testTag("dismiss_all_pending_btn")
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "رد همه",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -234,11 +260,20 @@ fun InboxScreen(
                     )
                     Spacer(modifier = Modifier.height(20.dp))
                     Button(
-                        onClick = onBack,
+                        onClick = onScanSms,
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("بازگشت به داشبورد", fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("بررسی و خواندن پیامک‌های گوشی", fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onBack,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("بازگشت به داشبورد", fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -357,9 +392,8 @@ private fun PendingTransactionCard(
     var projectDropdownExpanded by remember { mutableStateOf(false) }
     var bankDropdownExpanded by remember { mutableStateOf(false) }
 
-    val dateFormatter = remember { SimpleDateFormat("EEEE d MMMM - HH:mm", Locale.getDefault()) }
     val dateStr = remember(transaction.date) {
-        CurrencyFormatter.toPersianDigits(dateFormatter.format(Date(transaction.date)))
+        JalaliCalendar.fromTimestamp(transaction.date).formatDayMonthWeekdayTime()
     }
 
     FintechCard(

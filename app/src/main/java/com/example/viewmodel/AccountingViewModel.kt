@@ -140,8 +140,28 @@ class AccountingViewModel(
     ): FinancialLedgerSummary {
         val confirmed = transactions.filter { it.status == TransactionEntity.STATUS_CONFIRMED }
 
-        // Start real bank balance with initial balances of all user banks
-        var bankBalance = banks.sumOf { it.initialBalance }
+        // Real Bank Balance: Strictly the sum of individual bank accounts' actual balances
+        val totalBankBalance = if (banks.isNotEmpty()) {
+            banks.sumOf { bank ->
+                val linked = confirmed.filter { tx ->
+                    (tx.bankId == bank.id) || (tx.bankId == null && tx.bankName != null &&
+                            (tx.bankName.contains(bank.name, ignoreCase = true) || bank.name.contains(tx.bankName, ignoreCase = true)))
+                }
+                val bankMoves = linked.filter { it.type != TransactionEntity.TYPE_SERVICE }
+                val inflows = bankMoves.filter { it.isIncoming }.sumOf { it.amount }
+                val outflows = bankMoves.filter { !it.isIncoming }.sumOf { it.amount }
+                bank.initialBalance + inflows - outflows
+            }
+        } else {
+            var rawBal = 0.0
+            for (tx in confirmed) {
+                if (tx.type != TransactionEntity.TYPE_SERVICE) {
+                    if (tx.isIncoming) rawBal += tx.amount else rawBal -= tx.amount
+                }
+            }
+            rawBal
+        }
+
         var totalShopInflow = 0.0
         var totalShopOutflow = 0.0
         var totalServicesValue = 0.0
@@ -149,15 +169,6 @@ class AccountingViewModel(
         var pendingSettlement = 0.0
 
         for (tx in confirmed) {
-            // Bank cash flow: services do NOT alter bank balance!
-            if (tx.type != TransactionEntity.TYPE_SERVICE) {
-                if (tx.isIncoming) {
-                    bankBalance += tx.amount
-                } else {
-                    bankBalance -= tx.amount
-                }
-            }
-
             // Shop Debt ledger
             when (tx.type) {
                 TransactionEntity.TYPE_SHOP -> {
@@ -197,7 +208,7 @@ class AccountingViewModel(
         val instantShopDebt = totalShopInflow - (totalShopOutflow + totalServicesValue)
 
         return FinancialLedgerSummary(
-            realBankBalance = bankBalance,
+            realBankBalance = totalBankBalance,
             instantShopDebt = instantShopDebt,
             officiallyClearedDebt = officiallyCleared,
             pendingSettlementAmount = pendingSettlement,
@@ -206,6 +217,13 @@ class AccountingViewModel(
             totalShopOutflow = totalShopOutflow,
             totalServicesValue = totalServicesValue
         )
+    }
+
+    fun scanDeviceSms(context: android.content.Context, onResult: (Int) -> Unit = {}) {
+        viewModelScope.launch {
+            val count = com.example.util.SmsInboxScanner.scanRecentSms(context, repository)
+            onResult(count)
+        }
     }
 
     // --- Settlement Actions ---

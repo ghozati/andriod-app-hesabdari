@@ -64,6 +64,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.TransactionEntity
+import com.example.ui.reports.ReportsScreen
 import com.example.ui.screens.BanksScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.InboxScreen
@@ -124,15 +125,46 @@ fun ShopLedgerApp(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // Scan SMS Action
+    val scanSmsAction: () -> Unit = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(context, "در حال بررسی و دریافت پیامک‌های بانکی...", Toast.LENGTH_SHORT).show()
+            viewModel.scanDeviceSms(context) { count ->
+                if (count > 0) {
+                    Toast.makeText(
+                        context,
+                        "${CurrencyFormatter.formatNumber(count)} پیامک بانکی جدید شناسایی و به صندوق افزوده شد",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        "پیامک بانکی جدیدی یافت نشد (تمام موارد قبلاً ثبت شده‌اند)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        } else {
+            Toast.makeText(context, "برای بررسی پیامک‌ها نیاز به اجازه دسترسی است", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     // Request permissions
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ -> }
+    ) { result ->
+        if (result[Manifest.permission.READ_SMS] == true) {
+            viewModel.scanDeviceSms(context)
+        }
+    }
 
     LaunchedEffect(Unit) {
         val permissionsToRequest = mutableListOf<String>()
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
             permissionsToRequest.add(Manifest.permission.RECEIVE_SMS)
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            permissionsToRequest.add(Manifest.permission.READ_SMS)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -141,6 +173,9 @@ fun ShopLedgerApp(
         }
         if (permissionsToRequest.isNotEmpty()) {
             permissionLauncher.launch(permissionsToRequest.toTypedArray())
+        } else {
+            // Permission already granted, scan for any recent messages
+            viewModel.scanDeviceSms(context)
         }
     }
 
@@ -161,6 +196,8 @@ fun ShopLedgerApp(
     // Navigation state: 0 = داشبورد, 1 = تسویه‌حساب, 2 = بانک‌ها, 3 = خدمات, 4 = پروژه‌ها
     var currentTab by rememberSaveable { mutableIntStateOf(0) }
     var showInboxFlow by rememberSaveable { mutableStateOf(initialOpenInbox) }
+    var showReportsFlow by rememberSaveable { mutableStateOf(false) }
+    var initialReportTab by rememberSaveable { mutableIntStateOf(0) }
 
     // Sheets state
     var showFabMenu by remember { mutableStateOf(false) }
@@ -187,7 +224,18 @@ fun ShopLedgerApp(
             onDismissAll = {
                 viewModel.dismissAllPending()
                 Toast.makeText(context, "تمام پیامک‌های بررسی‌نشده رد شدند", Toast.LENGTH_SHORT).show()
-            }
+            },
+            onScanSms = scanSmsAction
+        )
+    } else if (showReportsFlow) {
+        ReportsScreen(
+            transactions = allTransactions,
+            services = services,
+            categories = categories,
+            bankAccounts = bankAccounts,
+            initialTab = initialReportTab,
+            onBack = { showReportsFlow = false },
+            onEditTransaction = { tx -> editingTransaction = tx }
         )
     } else {
         Scaffold(
@@ -325,6 +373,11 @@ fun ShopLedgerApp(
                             bankStats = bankStats,
                             onOpenInbox = { showInboxFlow = true },
                             onOpenBanks = { currentTab = 2 },
+                            onScanSms = scanSmsAction,
+                            onOpenReports = { tabIdx ->
+                                initialReportTab = tabIdx
+                                showReportsFlow = true
+                            },
                             onAssignCategory = { tx -> categoryPickerTransaction = tx },
                             onEditTransaction = { tx -> editingTransaction = tx }
                         )
@@ -405,6 +458,13 @@ fun ShopLedgerApp(
                     }
                     "INITIAL_SETUP" -> {
                         showInitialSetupSheet = true
+                    }
+                    "SCAN_SMS" -> {
+                        scanSmsAction()
+                    }
+                    "OPEN_REPORTS" -> {
+                        initialReportTab = 0
+                        showReportsFlow = true
                     }
                     "SIMULATE_SMS" -> {
                         showSimulateSmsSheet = true

@@ -70,9 +70,7 @@ import com.example.ui.theme.PrimaryOrangeLight
 import com.example.ui.theme.TextDark
 import com.example.ui.theme.TextMedium
 import com.example.ui.util.CurrencyFormatter
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.example.ui.util.JalaliCalendar
 
 @Composable
 fun SettlementScreen(
@@ -519,14 +517,9 @@ private fun SettlementItemRow(
         )
     }
 
-    val dateFormatter = remember { SimpleDateFormat("EEEE d MMMM yyyy", Locale.getDefault()) }
-    val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val dateStr = remember(transaction.date) {
-        CurrencyFormatter.toPersianDigits(dateFormatter.format(Date(transaction.date)))
-    }
-    val timeStr = remember(transaction.date) {
-        CurrencyFormatter.toPersianDigits(timeFormatter.format(Date(transaction.date)))
-    }
+    val jDate = remember(transaction.date) { JalaliCalendar.fromTimestamp(transaction.date) }
+    val dateStr = remember(jDate) { jDate.formatFullDateWithWeekday() }
+    val timeStr = remember(jDate) { jDate.formatTime() }
 
     FintechCard(
         elevation = if (isSelected) 4.dp else 2.dp,
@@ -830,14 +823,9 @@ private fun ClearedHistoryItemRow(
         else -> Color(0xFFF97316)
     }
 
-    val dateFormatter = remember { SimpleDateFormat("EEEE d MMMM yyyy", Locale.getDefault()) }
-    val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val dateStr = remember(transaction.date) {
-        CurrencyFormatter.toPersianDigits(dateFormatter.format(Date(transaction.date)))
-    }
-    val timeStr = remember(transaction.date) {
-        CurrencyFormatter.toPersianDigits(timeFormatter.format(Date(transaction.date)))
-    }
+    val jDate = remember(transaction.date) { JalaliCalendar.fromTimestamp(transaction.date) }
+    val dateStr = remember(jDate) { jDate.formatFullDateWithWeekday() }
+    val timeStr = remember(jDate) { jDate.formatTime() }
 
     FintechCard(
         elevation = 2.dp,

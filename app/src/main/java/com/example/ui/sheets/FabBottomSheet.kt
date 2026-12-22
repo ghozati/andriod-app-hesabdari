@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Receipt
@@ -86,6 +87,36 @@ fun FabBottomSheet(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            FabActionItem(
+                icon = Icons.Default.Assessment,
+                iconTint = Color(0xFF2563EB),
+                iconBg = Color(0xFFEFF6FF),
+                title = "گزارش‌گیری جامع و نمودارها",
+                subtitle = "تحلیل خدمات کلی و تکی، ماهانه، دسته‌های شخصی و بانک‌ها",
+                testTag = "fab_open_reports",
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOptionSelected("OPEN_REPORTS")
+                }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            FabActionItem(
+                icon = Icons.Default.Sms,
+                iconTint = PrimaryGreen,
+                iconBg = PrimaryGreenLight,
+                title = "بررسی پیامک‌های دریافتی گوشی",
+                subtitle = "اسکن و دریافت خودکار پیامک‌های بانکی جدید از صندوق گوشی",
+                testTag = "fab_scan_device_sms",
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOptionSelected("SCAN_SMS")
+                }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             FabActionItem(
                 icon = Icons.Default.Build,

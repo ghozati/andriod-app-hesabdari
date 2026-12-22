@@ -91,9 +91,19 @@ object SmsParser {
         val lowerBody = smsBody.lowercase()
         val lowerSender = sender.lowercase().trim()
 
-        // 1. If sender is a personal mobile number, it is 100% NOT an automated bank transaction
+        // 1. If sender is a personal mobile number, only accept if it contains explicit bank name and balance/account structure
         if (isPersonalMobileNumber(lowerSender)) {
-            return false
+            var hasBank = false
+            for (bank in bankKeywords) {
+                if (lowerBody.contains(bank)) {
+                    hasBank = true
+                    break
+                }
+            }
+            val hasStructure = lowerBody.contains("مانده") || lowerBody.contains("موجودی") || lowerBody.contains("حساب")
+            if (!hasBank || !hasStructure) {
+                return false
+            }
         }
 
         // 2. Reject if contains any blacklist words (OTP, promo, telecom, marketing)
@@ -112,6 +122,7 @@ object SmsParser {
                 lowerBody.contains("نشست") ||
                 lowerBody.contains("بستانکار") ||
                 lowerBody.contains("انتقال از") ||
+                lowerBody.contains("دریافت") ||
                 lowerBody.contains("credit") ||
                 lowerBody.contains("deposit")
 
@@ -124,6 +135,8 @@ object SmsParser {
                 lowerBody.contains("پل") ||
                 lowerBody.contains("پرید") ||
                 lowerBody.contains("بدهکار") ||
+                lowerBody.contains("کسر") ||
+                lowerBody.contains("پرداخت") ||
                 lowerBody.contains("debit")
 
         val hasPurchase = lowerBody.contains("خرید")
@@ -225,7 +238,7 @@ object SmsParser {
         // and strictly avoiding account balance ('مانده', 'موجودی') or card/account numbers.
         val amountPatterns = listOf(
             // Pattern 1: Explicit action followed by number (e.g. "مبلغ: 3,500,000", "واریز50,000,000", "برداشت 40,000,000")
-            Pattern.compile("""(?:مبلغ|واریز|برداشت|خرید|پرید|نشست|انتقال)[\s:]*([0-9]{1,3}(?:[,،][0-9]{3})+|[0-9]{4,11})(?:\s*(?:ریال|تومان))?""", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("""(?:مبلغ|واریز|برداشت|خرید|پرید|نشست|انتقال|کسر|پرداخت|دریافت|تراکنش)[\s:]*([0-9]{1,3}(?:[,،][0-9]{3})+|[0-9]{4,11})(?:\s*(?:ریال|تومان))?""", Pattern.CASE_INSENSITIVE),
             // Pattern 2: Number followed by "از حساب شما پرید" or "به حساب شما نشست"
             Pattern.compile("""([0-9]{1,3}(?:[,،][0-9]{3})+|[0-9]{4,11})\s*(?:ریال|تومان)?\s*(?:از حساب شما پرید|به حساب شما نشست)""", Pattern.CASE_INSENSITIVE),
             // Pattern 3: Signed "+3,500,000" or "-250,000"
